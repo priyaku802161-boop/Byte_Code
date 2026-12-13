@@ -469,6 +469,12 @@ tbody tr:hover {
     border-color: #a7f3d0;
 }
 
+.status.warn {
+    background: var(--warn-bg);
+    color: #92400e;
+    border-color: #fde68a;
+}
+
 .status.error {
     background: var(--bad-bg);
     color: var(--bad);
@@ -1584,6 +1590,13 @@ tbody tr:hover {
         border-left: 3px solid #7c3aed !important;
         background: #faf5ff !important;
     }
+    .session-card-library {
+        border-left: 3px solid #d97706 !important;
+        background: #fffbeb !important;
+    }
+    .validation-report-card {
+        display: none !important;
+    }
     .timetable-break-cell {
         background: #fffbeb !important;
         border: 1px solid #94a3b8 !important;
@@ -1594,6 +1607,18 @@ tbody tr:hover {
         box-shadow: none !important;
         border: 1px solid #f59e0b !important;
     }
+}
+
+.sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    z-index: 90;
+}
+
+.sidebar-backdrop.active {
+    display: block;
 }
 
 /* --- Responsive Styles --- */

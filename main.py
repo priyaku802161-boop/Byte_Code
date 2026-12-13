@@ -36,8 +36,6 @@ app.add_middleware(
         "http://localhost:5173",
         "http://127.0.0.1:8080",
         "http://localhost:8080",
-        "null",
-        "*"
     ],
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
@@ -68,6 +66,8 @@ VALID_DAYS_MAP = {d.lower(): d for d in VALID_DAYS}
 def get_db():
     conn = sqlite3.connect(str(DB_PATH), check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 # ==============================================================================
@@ -83,16 +83,20 @@ def verify_password(password: str, salt: str, password_hash: str) -> bool:
     key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt.encode('utf-8'), 100000)
     return hmac.compare_digest(key.hex(), password_hash)
 
-ACTIVE_SESSIONS: Dict[str, Dict[str, Any]] = {}
 SESSION_DURATION_SECONDS = 24 * 3600
 
 def create_session(username: str, role: str = "admin") -> str:
     token = secrets.token_urlsafe(32)
-    ACTIVE_SESSIONS[token] = {
-        "username": username,
-        "role": role,
-        "expires_at": time.time() + SESSION_DURATION_SECONDS
-    }
+    expires_at = time.time() + SESSION_DURATION_SECONDS
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
+    cursor.execute(
+        "INSERT INTO sessions (token, username, role, expires_at) VALUES (?, ?, ?, ?)",
+        (token, username, role, expires_at)
+    )
+    conn.commit()
+    conn.close()
     return token
 
 security = HTTPBearer(auto_error=False)
@@ -105,21 +109,28 @@ def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depen
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = credentials.credentials.strip()
-    sess = ACTIVE_SESSIONS.get(token)
-    if not sess:
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT username, role, expires_at FROM sessions WHERE token = ?", (token,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired session token. Please log in.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if time.time() > sess["expires_at"]:
-        ACTIVE_SESSIONS.pop(token, None)
+    if time.time() > row["expires_at"]:
+        cursor.execute("DELETE FROM sessions WHERE token = ?", (token,))
+        conn.commit()
+        conn.close()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session expired. Please log in again.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return sess
+    conn.close()
+    return {"username": row["username"], "role": row["role"], "expires_at": row["expires_at"]}
 
 # ==============================================================================
 # Availability & Equipment Validation Helpers
@@ -254,6 +265,14 @@ def init_db():
         role TEXT DEFAULT 'admin'
     )""")
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS sessions (
+        token TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        role TEXT DEFAULT 'admin',
+        expires_at REAL NOT NULL
+    )""")
+
     conn.commit()
 
     # Dynamic migrations for existing databases
@@ -302,13 +321,13 @@ def init_db():
 
     conn.commit()
 
-    # Ensure institutional admin user exists and password verifies with password123
-    cursor.execute("SELECT username, password_hash, salt FROM users WHERE LOWER(username) = 'admin@college.edu'")
-    admin_row = cursor.fetchone()
-    if not admin_row or not verify_password("password123", admin_row["salt"], admin_row["password_hash"]):
-        h, s = hash_password("password123")
+    # Seed initial admin user only when no users exist in the database
+    cursor.execute("SELECT COUNT(*) AS cnt FROM users")
+    if cursor.fetchone()["cnt"] == 0:
+        default_pw = os.environ.get("ADMIN_DEFAULT_PASSWORD", "password123")
+        h, s = hash_password(default_pw)
         cursor.execute(
-            "INSERT OR REPLACE INTO users (username, password_hash, salt, role) VALUES (?, ?, ?, ?)",
+            "INSERT INTO users (username, password_hash, salt, role) VALUES (?, ?, ?, ?)",
             ("admin@college.edu", h, s, "admin")
         )
         conn.commit()
@@ -443,6 +462,7 @@ class Weights(BaseModel):
 
 class Session(BaseModel):
     subject: str
+    subject_code: str = ""
     teacher: str
     room: str
     section: str = ""
@@ -513,11 +533,7 @@ def login_get_info():
     return {
         "status": "online",
         "message": "Login endpoint accepts POST requests with 'username' and 'password'",
-        "method": "POST",
-        "default_credentials": {
-            "username": "admin@college.edu",
-            "password": "password123"
-        }
+        "method": "POST"
     }
 
 @app.post("/api/login")
@@ -582,7 +598,11 @@ def verify_session(current_user: Dict[str, Any] = Depends(get_current_user)):
 @app.post("/logout")
 def logout(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
     if credentials and credentials.credentials:
-        ACTIVE_SESSIONS.pop(credentials.credentials.strip(), None)
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM sessions WHERE token = ?", (credentials.credentials.strip(),))
+        conn.commit()
+        conn.close()
     return {"status": "success", "message": "Logged out successfully"}
 
 # --- STATE INVALIDATION HELPER ---
@@ -676,6 +696,11 @@ def update_teacher(teacher_name: str, x: Teacher, current_user: Dict[str, Any] =
         "UPDATE teachers SET name = ?, subject = ?, workload = ?, availability = ? WHERE LOWER(name) = ?",
         (new_clean, x.subject.strip(), x.workload, clean_avail, old_clean)
     )
+    if new_clean.lower() != old_clean or new_clean != teacher_name:
+        cursor.execute(
+            "UPDATE subjects SET teacher = ? WHERE LOWER(TRIM(teacher)) = LOWER(TRIM(?))",
+            (new_clean, old_clean)
+        )
     invalidate_timetable_state(cursor)
     conn.commit()
     conn.close()
@@ -1303,7 +1328,10 @@ def validate_generated_timetable(
                     matched = False
                     if slot.sessions:
                         for sess in slot.sessions:
-                            if sess.subject.strip().lower() == sub.name.strip().lower() and sess.section.strip().lower() == sec.name.strip().lower():
+                            sess_code = (getattr(sess, "subject_code", "") or "").strip().lower()
+                            code_match = bool(sess_code) and sess_code == sub.code.strip().lower()
+                            name_match = (not sess_code) and sess.subject.strip().lower() == sub.name.strip().lower()
+                            if (code_match or name_match) and sess.section.strip().lower() == sec.name.strip().lower():
                                 matched = True
                                 break
                     elif slot.subject.strip().lower() == sub.name.strip().lower() and slot.section.strip().lower() == sec.name.strip().lower():
@@ -2167,6 +2195,7 @@ def generate_timetable(weights: Weights, current_user: Dict[str, Any] = Depends(
             schedule_map[d][s_idx].append(
                 Session(
                     subject=sub.name,
+                    subject_code=sub.code,
                     teacher=teacher.name,
                     room=resource.id,
                     section=section.name,

@@ -23,7 +23,7 @@ function getApiBaseUrl() {
 
 const API = getApiBaseUrl();
 
-let currentTab = "teachers";
+let currentTab = "rooms";
 let lastGeneratedTimetable = null;
 let lastGeneratedSectionTimetables = {};
 let lastGeneratedSectionsInfo = [];
@@ -235,12 +235,14 @@ function page(id) {
     });
 
     const sidebar = document.getElementById("sideNav");
+    const backdrop = document.getElementById("sidebarBackdrop");
     if (sidebar && sidebar.classList.contains("open")) {
         sidebar.classList.remove("open");
     }
+    if (backdrop) backdrop.classList.remove("active");
 
     if (id === "data") {
-        const targetTab = currentTab || sessionStorage.getItem("currentTab") || "teachers";
+        const targetTab = currentTab || sessionStorage.getItem("currentTab") || "rooms";
         loadTab(targetTab);
     } else if (id === "dashboard") {
         refreshStats();
@@ -251,9 +253,16 @@ function page(id) {
 
 function toggleSidebar() {
     const sidebar = document.getElementById("sideNav");
+    const backdrop = document.getElementById("sidebarBackdrop");
     if (sidebar) {
-        sidebar.classList.toggle("open");
+        const isOpen = sidebar.classList.toggle("open");
+        if (backdrop) backdrop.classList.toggle("active", isOpen);
     }
+}
+
+function updateHeaderUsername(username) {
+    const el = document.getElementById("headerUsername");
+    if (el) el.textContent = username || localStorage.getItem("username") || "System Admin";
 }
 
 // ==============================================================================
@@ -267,7 +276,8 @@ async function checkSession() {
 
     if (isLoggedIn && token) {
         try {
-            await api("/auth/verify");
+            const authData = await api("/auth/verify");
+            updateHeaderUsername(authData && authData.username);
             loginSection.classList.add("hidden");
             appSection.classList.remove("hidden");
             
@@ -342,7 +352,9 @@ document.getElementById("loginForm").onsubmit = async (e) => {
             localStorage.setItem("authToken", token);
         }
         localStorage.setItem("isLoggedIn", "true");
-        localStorage.setItem("username", data.username || usernameInput.value.trim());
+        const loggedUser = data.username || usernameInput.value.trim();
+        localStorage.setItem("username", loggedUser);
+        updateHeaderUsername(loggedUser);
         loginMsg.textContent = "";
         loginMsg.className = "";
         
@@ -471,12 +483,24 @@ function renderFieldInput(prefix, f, defaultVal = "") {
         options = ["Any", ...timeSlots];
     }
 
+    // Populate Teacher and Section dropdowns when assigning Subjects
+    let resolvedType = type;
+    if (f[0] === "teacher" && Array.isArray(tabDataCache["teachers"]) && tabDataCache["teachers"].length > 0) {
+        resolvedType = "select";
+        options = tabDataCache["teachers"].map(t => ({ value: t.name, label: `${t.name} (max ${t.workload}/wk)` }));
+    } else if (f[0] === "section" && Array.isArray(tabDataCache["sections"]) && tabDataCache["sections"].length > 0) {
+        resolvedType = "select";
+        options = tabDataCache["sections"].map(s => ({ value: s.name, label: `${s.name} (${s.branch} - ${s.year})` }));
+    }
+
     const isOptional = (f[0] === "required_equipment" || f[0] === "preferred_period" || f[0] === "preferred_day" || f[0] === "availability");
 
-    if (type === "select") {
+    if (resolvedType === "select") {
         const optHtml = options.map(opt => {
-            const selected = String(opt).toLowerCase() === String(defaultVal || placeholder).toLowerCase() ? 'selected' : '';
-            return `<option value="${escapeHtml(opt)}" ${selected}>${escapeHtml(opt)}</option>`;
+            const optVal = (typeof opt === "object" && opt !== null) ? opt.value : opt;
+            const optLabel = (typeof opt === "object" && opt !== null) ? opt.label : opt;
+            const selected = String(optVal).toLowerCase() === String(defaultVal || placeholder).toLowerCase() ? 'selected' : '';
+            return `<option value="${escapeHtml(optVal)}" ${selected}>${escapeHtml(optLabel)}</option>`;
         }).join("");
         return `
             <div>
@@ -523,6 +547,16 @@ async function loadTab(tab) {
     }
     tabDataCache[tab] = items;
 
+    if (tab === "subjects") {
+        try {
+            const [teachersList, sectionsList] = await Promise.all([api("/teachers"), api("/sections")]);
+            if (Array.isArray(teachersList)) tabDataCache["teachers"] = teachersList;
+            if (Array.isArray(sectionsList)) tabDataCache["sections"] = sectionsList;
+        } catch (e) {
+            // fall back to text inputs if preload fails
+        }
+    }
+
     if (tab === "timeslots") {
         activeTimeSlotObjects = items;
         timeSlots = items.map(s => s.time);
@@ -549,17 +583,17 @@ async function loadTab(tab) {
                     <td style="text-align:center;white-space:nowrap">
                         <div class="actions-cell">
                             <button type="button" class="btn btn-edit btn-sm" onclick="openEditModal('${tab}', '${encodedId}')" title="Edit ${c.singular}">
-                                ✏️ Edit
+                                <i class="fa-solid fa-pen-to-square"></i> Edit
                             </button>
                             <button type="button" class="btn btn-delete btn-sm" onclick="deleteItem('${tab}', '${encodedId}')" title="Delete ${c.singular}">
-                                🗑️ Delete
+                                <i class="fa-solid fa-trash-can"></i> Delete
                             </button>
                         </div>
                     </td>
                 </tr>
             `;
         }).join("")
-        : `<tr><td colspan="${c.fields.length + 1}" style="text-align:center;color:var(--muted);padding:24px">No records found. Click <strong>➕ Add ${c.singular}</strong> above or use the form to add an entry.</td></tr>`;
+        : `<tr><td colspan="${c.fields.length + 1}" style="text-align:center;color:var(--muted);padding:24px">No records found. Click <strong>Add ${c.singular}</strong> above or use the form to add an entry.</td></tr>`;
 
     dataPanel.innerHTML = `
         <div class="card">
@@ -569,7 +603,7 @@ async function loadTab(tab) {
                     <p class="sub" style="margin-bottom:0">Configure and manage ${c.singular.toLowerCase()} records for constraint optimization.</p>
                 </div>
                 <button type="button" class="primary" onclick="openAddModal('${tab}')">
-                    <i class="fa-solid fa-plus"></i> ➕ Add ${c.singular}
+                    <i class="fa-solid fa-plus"></i> Add ${c.singular}
                 </button>
             </div>
             
@@ -578,7 +612,7 @@ async function loadTab(tab) {
             <form id="addResourceForm" onsubmit="event.preventDefault(); addItem('${tab}'); return false;">
                 <div class="form-grid">
                     ${formInputs}
-                    <button type="button" class="primary" onclick="addItem('${tab}')"><i class="fa-solid fa-plus"></i> ➕ Add ${c.singular}</button>
+                    <button type="button" class="primary" onclick="addItem('${tab}')"><i class="fa-solid fa-plus"></i> Add ${c.singular}</button>
                 </div>
             </form>
             
@@ -804,10 +838,10 @@ function openAddModal(tab) {
 
     if (msgEl) { msgEl.className = ""; msgEl.textContent = ""; }
     if (modalTitle) {
-        modalTitle.innerHTML = `<i class="fa-solid fa-plus" style="color:var(--p)"></i> <span>➕ Add ${c.singular}</span>`;
+        modalTitle.innerHTML = `<i class="fa-solid fa-plus" style="color:var(--p)"></i> <span>Add ${c.singular}</span>`;
     }
     if (submitBtn) {
-        submitBtn.innerHTML = `<i class="fa-solid fa-plus"></i> ➕ Save ${c.singular}`;
+        submitBtn.innerHTML = `<i class="fa-solid fa-plus"></i> Save ${c.singular}`;
         submitBtn.disabled = false;
     }
 
@@ -838,10 +872,10 @@ function openEditModal(tab, encodedId) {
 
     if (msgEl) { msgEl.className = ""; msgEl.textContent = ""; }
     if (modalTitle) {
-        modalTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--p)"></i> <span>✏️ Edit ${c.singular}</span>`;
+        modalTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color:var(--p)"></i> <span>Edit ${c.singular}</span>`;
     }
     if (submitBtn) {
-        submitBtn.innerHTML = `<i class="fa-solid fa-check"></i> ✏️ Update ${c.singular}`;
+        submitBtn.innerHTML = `<i class="fa-solid fa-check"></i> Update ${c.singular}`;
         submitBtn.disabled = false;
     }
 
@@ -1374,6 +1408,7 @@ function showAllTimetables() {
 
 function onViewModeChange() {
     const modeSelect = document.getElementById("viewModeSelect");
+    const hierarchyBar = document.getElementById("cascadingHierarchyBar");
     const branchGroup = document.getElementById("filterBranchGroup");
     const yearGroup = document.getElementById("filterYearGroup");
     const sectionGroup = document.getElementById("filterSectionGroup");
@@ -1390,6 +1425,7 @@ function onViewModeChange() {
     }
 
     if (currentViewMode === "section") {
+        if (hierarchyBar) hierarchyBar.style.display = "flex";
         if (branchGroup) branchGroup.style.display = "inline-flex";
         if (yearGroup) yearGroup.style.display = "inline-flex";
         if (sectionGroup) sectionGroup.style.display = "inline-flex";
@@ -1402,6 +1438,7 @@ function onViewModeChange() {
             applyTimetableFilter();
         }
     } else if (currentViewMode === "all") {
+        if (hierarchyBar) hierarchyBar.style.display = "none";
         if (branchGroup) branchGroup.style.display = "none";
         if (yearGroup) yearGroup.style.display = "none";
         if (sectionGroup) sectionGroup.style.display = "none";
@@ -1409,6 +1446,7 @@ function onViewModeChange() {
         applyTimetableFilter();
     } else {
         // Teacher or Room views
+        if (hierarchyBar) hierarchyBar.style.display = "none";
         if (branchGroup) branchGroup.style.display = "none";
         if (yearGroup) yearGroup.style.display = "none";
         if (sectionGroup) sectionGroup.style.display = "none";

@@ -25,10 +25,10 @@
             
             <form id="loginForm" onsubmit="event.preventDefault();">
                 <label for="username">College ID / Email</label>
-                <input id="username" type="text" placeholder="admin@college.edu" value="admin@college.edu" required>
+                <input id="username" type="text" placeholder="admin@college.edu" required>
                 
                 <label for="password">Password</label>
-                <input id="password" type="password" placeholder="••••••••" value="password123" required>
+                <input id="password" type="password" placeholder="••••••••" required>
                 
                 <button type="submit" class="primary" style="width:100%;margin-top:20px">
                     <i class="fa-solid fa-right-to-bracket"></i> Login to Dashboard
@@ -43,6 +43,7 @@
     <!-- APPLICATION MAIN VIEW                                                   -->
     <!-- ======================================================================= -->
     <section id="app" class="app hidden">
+        <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar()"></div>
         <!-- Sidebar Navigation -->
         <aside class="side" id="sideNav">
             <div class="brand">
@@ -84,7 +85,7 @@
                 </div>
                 <div class="user-badge">
                     <i class="fa-solid fa-user-shield" style="color: var(--p);"></i>
-                    <span>System Admin</span>
+                    <span id="headerUsername">System Admin</span>
                 </div>
             </header>
 
@@ -124,10 +125,10 @@
 
                     <div class="card">
                         <h3>Optimization Pipeline Flow</h3>
-                        <p>1. <strong>Input Resources:</strong> Specify faculty workloads, room capacities, dynamic time slots, and sections.<br>
-                           2. <strong>Enforce Hard Constraints:</strong> Clashes, room capacities, break intervals, and weekly class counts are mathematically restricted.<br>
-                           3. <strong>OR-Tools CP-SAT Solver:</strong> Maximizes soft preferences (morning hours, compact schedules, balanced faculty load).<br>
-                           4. <strong>Automated Schedule:</strong> Displays structured timetable ready for PDF export and multi-dimensional filtering.</p>
+                        <p>1. <strong>Rooms &amp; Sections:</strong> Add Classrooms, Labs, and Class Sections with capacities and student strength.<br>
+                           2. <strong>Teachers &amp; Subjects:</strong> Add Teachers (with weekly class limits) and assign Subjects to each Section.<br>
+                           3. <strong>AI CP-SAT Solver:</strong> Guarantees zero overlaps — never 2 teachers in 1 class and never 1 teacher in 2 classes at the same time.<br>
+                           4. <strong>Final Timetable:</strong> View conflict-free Section, Teacher, and Room schedules or export to PDF.</p>
                         
                         <div style="display:flex;gap:10px;margin-top:16px">
                             <button class="primary" onclick="page('data')"><i class="fa-solid fa-plus"></i> Manage Data</button>
@@ -139,15 +140,15 @@
                 <!-- 2. DATA ENTRY -->
                 <div id="data" class="page hidden">
                     <h2>College Data Management</h2>
-                    <p class="sub">Configure active resources, faculty workload caps, time slots, and room capacities.</p>
+                    <p class="sub">Step 1: Add Classrooms, Labs &amp; Sections &rarr; Step 2: Add Teachers &amp; Assign Subjects &rarr; Step 3: Run AI Solver.</p>
                     
                     <div class="tabs">
-                        <button class="active" data-tab="teachers"><i class="fa-solid fa-chalkboard-user"></i> Teachers</button>
-                        <button data-tab="rooms"><i class="fa-solid fa-door-open"></i> Classrooms</button>
-                        <button data-tab="labs"><i class="fa-solid fa-flask-vial"></i> Labs</button>
-                        <button data-tab="sections"><i class="fa-solid fa-users-rectangle"></i> Sections</button>
-                        <button data-tab="subjects"><i class="fa-solid fa-book-open"></i> Subjects</button>
-                        <button data-tab="timeslots"><i class="fa-solid fa-clock"></i> Time Slots</button>
+                        <button class="active" data-tab="rooms"><i class="fa-solid fa-door-open"></i> 1. Classrooms</button>
+                        <button data-tab="labs"><i class="fa-solid fa-flask-vial"></i> 2. Labs</button>
+                        <button data-tab="sections"><i class="fa-solid fa-users-rectangle"></i> 3. Sections</button>
+                        <button data-tab="teachers"><i class="fa-solid fa-chalkboard-user"></i> 4. Teachers</button>
+                        <button data-tab="subjects"><i class="fa-solid fa-book-open"></i> 5. Subjects</button>
+                        <button data-tab="timeslots"><i class="fa-solid fa-clock"></i> 6. Time Slots</button>
                     </div>
                     
                     <div id="dataPanel"></div>
@@ -235,7 +236,7 @@
                                 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
                                     <h2 style="margin:0"><i class="fa-solid fa-calendar-check" style="color:var(--p)"></i> Final Optimized Timetable</h2>
                                     <div class="timetable-status-badges">
-                                        <span class="status-badge badge-optimized" title="OR-Tools Solver Global Objective Maximized">
+                                        <span class="status-badge badge-optimized" id="badgeSolverStatus" title="OR-Tools Solver Global Objective Maximized">
                                             <i class="fa-solid fa-wand-magic-sparkles"></i> AI Optimized
                                         </span>
                                         <span class="status-badge badge-conflict-free" title="Zero Teacher, Section, or Room Clashes">
@@ -297,7 +298,7 @@
                         <!-- Modern Multi-View Filter Toolbar -->
                         <!-- Modern Cascading Group Selector (Branch → Academic Year → Section) -->
                         <div class="timetable-toolbar">
-                            <div class="cascading-hierarchy-bar">
+                            <div class="cascading-hierarchy-bar" id="cascadingHierarchyBar">
                                 <div class="hierarchy-flow-title">
                                     <i class="fa-solid fa-sitemap"></i>
                                     <span>Branch <i class="fa-solid fa-arrow-right flow-sep"></i> Academic Year <i class="fa-solid fa-arrow-right flow-sep"></i> Section</span>
