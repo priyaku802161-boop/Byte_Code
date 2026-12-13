@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TimeOptima — College Automatic Timetable Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="style.css?v=2.2.0" />
+</head>
+<body>
+  <!-- PUBLIC LANDING PAGE -->
+  <div id="landingScreen" class="landing-page">
+    <header class="lp-nav">
+      <div class="lp-container lp-nav-inner">
+        <a href="#" class="lp-brand" onclick="window.scrollTo({top:0,behavior:'smooth'}); return false;">
+          <span class="brand-mark"><i class="fa-solid fa-calendar-check"></i></span>
+          <span class="lp-brand-name">TimeOptima</span>
+        </a>
+        <nav class="lp-nav-links" aria-label="Landing navigation">
+          <a href="#features">Features</a>
+          <a href="#preview">Preview</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#capabilities">For Campuses</a>
+        </nav>
+        <div class="lp-nav-actions">
+          <button class="btn btn-ghost" onclick="showAuthScreen()">Sign In</button>
+          <button class="btn btn-primary" onclick="showAuthScreen()">Launch Console <i class="fa-solid fa-arrow-right"></i></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO -->
+    <section class="lp-hero">
+      <div class="lp-container">
+        <div class="lp-hero-content">
+          <span class="lp-pill"><i class="fa-solid fa-microchip"></i> Powered by Google OR-Tools CP-SAT</span>
+          <h1>Conflict-free college timetables, generated in seconds.</h1>
+          <p class="lp-hero-sub">
+            TimeOptima automates university scheduling across departments, faculty, classrooms, and practical laboratories—enforcing every hard constraint with zero manual spreadsheet headaches.
+          </p>
+          <div class="lp-hero-actions">
+            <button class="btn btn-primary btn-lg" onclick="showAuthScreen()"><i class="fa-solid fa-wand-magic-sparkles"></i> Open Admin Console</button>
+            <a href="#how-it-works" class="btn btn-lg"><i class="fa-regular fa-circle-play"></i> See How It Works</a>
+          </div>
+          <div class="lp-trust-strip">
+            <span><i class="fa-solid fa-check"></i> Zero teacher &amp; room clashes</span>
+            <span><i class="fa-solid fa-check"></i> Consecutive lab blocks</span>
+            <span><i class="fa-solid fa-check"></i> Versioned approval workflow</span>
+            <span><i class="fa-solid fa-check"></i> One-click PDF &amp; Excel</span>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE PRODUCT PREVIEW -->
+        <div id="preview" class="lp-preview-shell">
+          <div class="lp-preview-bar">
+            <div class="lp-window-dots"><span></span><span></span><span></span></div>
+            <div class="lp-preview-url"><i class="fa-solid fa-lock"></i> timeoptima.edu / console</div>
+            <div class="lp-preview-tabs">
+              <button id="lpTabTimetable" class="lp-tab active" onclick="switchLandingPreview('timetable')"><i class="fa-solid fa-table-cells"></i> Weekly Matrix</button>
+              <button id="lpTabAnalytics" class="lp-tab" onclick="switchLandingPreview('analytics')"><i class="fa-solid fa-chart-column"></i> Utilization</button>
+            </div>
+          </div>
+
+          <!-- Preview Pane 1: Days-as-Columns Timetable Matrix -->
+          <div id="lpPaneTimetable" class="lp-preview-body">
+            <div class="lp-preview-meta">
+              <div>
+                <strong>Fall 2026 Master Schedule</strong>
+                <span class="badge badge-success">PUBLISHED</span>
+                <span class="badge badge-primary">OPTIMAL</span>
+              </div>
+              <div class="lp-preview-filters">
+                <span class="lp-chip">Dept: Computer Science</span>
+                <span class="lp-chip">Section: CSE-3A</span>
+                <span class="lp-chip">0 Conflicts</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="lp-mini-grid">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th>Monday</th>
+                    <th>Tuesday</th>
+                    <th>Wednesday</th>
+                    <th>Thursday</th>
+                    <th>Friday</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="lp-pcell"><strong>P1</strong><span>09:00–10:00</span></td>
+                    <td><div class="lp-slot"><strong>Algorithms</strong><span>Dr. A. Sharma · CR-101</span></div></td>
+                    <td><div class="lp-slot"><strong>Operating Systems</strong><span>Prof. B. Nair · CR-102</span></div></td>
+                    <td><div class="lp-slot"><strong>Database Systems</strong><span>Dr. C. Iyer · CR-101</span></div></td>
+                    <td><div class="lp-slot"><strong>Algorithms</strong><span>Dr. A. Sharma · CR-101</span></div></td>
+                    <td><div class="lp-slot"><strong>Computer Networks</strong><span>Prof. D. Patel · CR-103</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="lp-pcell"><strong>P2</strong><span>10:00–11:00</span></td>
+                    <td><div class="lp-slot"><strong>Database Systems</strong><span>Dr. C. Iyer · CR-101</span></div></td>
+                    <td><div class="lp-slot lab"><strong>Python Lab <em>LAB</em></strong><span>Dr. G. Das · LAB-01</span></div></td>
+                    <td><div class="lp-slot"><strong>Algorithms</strong><span>Dr. A. Sharma · CR-101</span></div></td>
+                    <td><div class="lp-slot lab"><strong>AI Practical <em>LAB</em></strong><span>Prof. H. Joshi · LAB-02</span></div></td>
+                    <td><div class="lp-slot"><strong>Operating Systems</strong><span>Prof. B. Nair · CR-102</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="lp-pcell"><strong>P3</strong><span>11:00–12:00</span></td>
+                    <td><div class="lp-slot"><strong>Computer Networks</strong><span>Prof. D. Patel · CR-103</span></div></td>
+                    <td><div class="lp-slot lab"><strong>Python Lab <em>LAB</em></strong><span>Dr. G. Das · LAB-01</span></div></td>
+                    <td><div class="lp-slot teal"><strong>Library Session</strong><span>Central Library</span></div></td>
+                    <td><div class="lp-slot lab"><strong>AI Practical <em>LAB</em></strong><span>Prof. H. Joshi · LAB-02</span></div></td>
+                    <td><div class="lp-slot"><strong>Database Systems</strong><span>Dr. C. Iyer · CR-101</span></div></td>
+                  </tr>
+                  <tr class="lp-break-row">
+                    <td colspan="6"><i class="fa-solid fa-mug-hot"></i> LUNCH BREAK &middot; 12:00 – 13:00</td>
+                  </tr>
+                  <tr>
+                    <td class="lp-pcell"><strong>P4</strong><span>13:00–14:00</span></td>
+                    <td><div class="lp-slot"><strong>Machine Learning</strong><span>Dr. E. Singh · CR-104</span></div></td>
+                    <td><div class="lp-slot"><strong>Discrete Math</strong><span>Dr. I. Menon · CR-101</span></div></td>
+                    <td><div class="lp-slot"><strong>Operating Systems</strong><span>Prof. B. Nair · CR-102</span></div></td>
+                    <td><div class="lp-slot"><strong>Cloud Computing</strong><span>Prof. J. Verma · CR-105</span></div></td>
+                    <td><div class="lp-slot"><strong>Machine Learning</strong><span>Dr. E. Singh · CR-104</span></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Preview Pane 2: Utilization & Workload Overview -->
+          <div id="lpPaneAnalytics" class="lp-preview-body hidden">
+            <div class="lp-preview-meta">
+              <div>
+                <strong>Live Campus Utilization Snapshot</strong>
+                <span class="badge badge-primary">WEEKLY PERIODS</span>
+              </div>
+              <div class="lp-preview-filters">
+                <span class="lp-chip">Rooms &amp; Labs Tracked</span>
+                <span class="lp-chip">Workload Guardrails Active</span>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="lp-mini-panel">
+                <div class="lp-mini-panel-title">Room Occupancy</div>
+                <div class="lp-bar-row">
+                  <div><span>CR-101 (Classroom)</span><strong>76%</strong></div>
+                  <div class="progress-track"><div class="progress-fill" style="width:76%"></div></div>
+                </div>
+                <div class="lp-bar-row">
+                  <div><span>LAB-01 (Computer Lab)</span><strong>64%</strong></div>
+                  <div class="progress-track"><div class="progress-fill" style="width:64%"></div></div>
+                </div>
+                <div class="lp-bar-row">
+                  <div><span>CR-104 (Seminar Hall)</span><strong>52%</strong></div>
+                  <div class="progress-track"><div class="progress-fill success" style="width:52%"></div></div>
+                </div>
+              </div>
+              <div class="lp-mini-panel">
+                <div class="lp-mini-panel-title">Teacher Workload Balance</div>
+                <div class="lp-bar-row">
+                  <div><span>Dr. A. Sharma · 14 / 18 periods</span><span class="badge badge-success">Balanced</span></div>
+                  <div class="progress-track"><div class="progress-fill success" style="width:78%"></div></div>
+                </div>
+                <div class="lp-bar-row">
+                  <div><span>Prof. B. Nair · 16 / 18 periods</span><span class="badge badge-warning">High Load</span></div>
+                  <div class="progress-track"><div class="progress-fill warning" style="width:89%"></div></div>
+                </div>
+                <div class="lp-bar-row">
+                  <div><span>Dr. G. Das · 10 / 16 periods</span><span class="badge badge-success">Balanced</span></div>
+                  <div class="progress-track"><div class="progress-fill success" style="width:62%"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features" class="lp-section">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-eyebrow">Platform Capabilities</span>
+          <h2>Everything academic administrators need in one workspace</h2>
+          <p>Designed for non-technical college teams while powered by constraint programming under the hood.</p>
+        </div>
+        <div class="lp-feature-grid">
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-diagram-project"></i></div>
+            <h3>CP-SAT Constraint Solver</h3>
+            <p>Guarantees zero teacher, room, or section overlaps while respecting lab equipment, room capacity, and consecutive practical blocks.</p>
+          </div>
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+            <h3>8-Step Guided Wizard</h3>
+            <p>Walk through academic structure, working hours, resources, and preferences with draft save/resume and feasibility diagnostics.</p>
+          </div>
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-arrows-up-down-left-right"></i></div>
+            <h3>Validated Drag-and-Drop</h3>
+            <p>Adjust any class card visually with instant pre-save conflict checking and full Undo/Redo support before publishing.</p>
+          </div>
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-sliders"></i></div>
+            <h3>Dynamic College Rules</h3>
+            <p>Configure working days, period durations, tea and lunch breaks, and faculty daily/weekly limits with full version history.</p>
+          </div>
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-shield-check"></i></div>
+            <h3>Approval &amp; Publishing Lifecycle</h3>
+            <p>Move schedules cleanly from Draft to Validated, Approved, Published, and Archived without overwriting active timetables.</p>
+          </div>
+          <div class="lp-feature-card">
+            <div class="lp-feature-icon"><i class="fa-solid fa-file-export"></i></div>
+            <h3>Instant PDF, Excel &amp; Print</h3>
+            <p>Generate formatted class-wise, teacher-wise, and room-wise PDFs or multi-sheet Excel workbooks in a single click.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how-it-works" class="lp-section lp-section-alt">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-eyebrow">Workflow</span>
+          <h2>From raw curriculum to published schedule in four steps</h2>
+          <p>No manual matrix wrestling. Every step validates your data before the solver runs.</p>
+        </div>
+        <div class="lp-steps-grid">
+          <div class="lp-step-card">
+            <span class="lp-step-num">01</span>
+            <h3>Configure Rules</h3>
+            <p>Set working days, bell timings, period lengths, break intervals, and daily workload caps.</p>
+          </div>
+          <div class="lp-step-card">
+            <span class="lp-step-num">02</span>
+            <h3>Manage Resources</h3>
+            <p>Add departments, sections, teachers, theory and practical subjects, rooms, and unavailability rules.</p>
+          </div>
+          <div class="lp-step-card">
+            <span class="lp-step-num">03</span>
+            <h3>Run CP-SAT Solver</h3>
+            <p>Launch the guided wizard to compute an optimal, clash-free schedule across all selected classes.</p>
+          </div>
+          <div class="lp-step-card">
+            <span class="lp-step-num">04</span>
+            <h3>Validate &amp; Publish</h3>
+            <p>Inspect utilization reports, fine-tune with drag-and-drop, approve, publish, and export PDFs or Excel.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUILT FOR CAMPUSES -->
+    <section id="capabilities" class="lp-section">
+      <div class="lp-container">
+        <div class="lp-section-head">
+          <span class="lp-eyebrow">Built for Universities</span>
+          <h2>Clear visibility for every campus stakeholder</h2>
+        </div>
+        <div class="grid-3">
+          <div class="lp-role-card">
+            <span class="badge badge-primary">Academic Deans</span>
+            <h3>Institutional Oversight</h3>
+            <p>Monitor classroom and lab occupancy, spot overloaded faculty early, and govern schedule approvals across departments.</p>
+          </div>
+          <div class="lp-role-card">
+            <span class="badge badge-lab">Department Heads</span>
+            <h3>Flexible Departmental Control</h3>
+            <p>Filter the live weekly matrix by department, semester, section, teacher, or room and verify zero conflicts before sign-off.</p>
+          </div>
+          <div class="lp-role-card">
+            <span class="badge badge-success">Faculty &amp; Students</span>
+            <h3>Balanced Weekly Schedules</h3>
+            <p>Minimize student idle gaps, distribute subjects evenly across the week, and export clean printable timetables.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSING CTA -->
+    <section class="lp-cta-section">
+      <div class="lp-container">
+        <div class="lp-cta-box">
+          <div>
+            <h2>Ready to build your next conflict-free timetable?</h2>
+            <p>Sign in to the TimeOptima administrator console to configure your institution and generate a schedule.</p>
+          </div>
+          <div class="lp-cta-actions">
+            <button class="btn btn-primary btn-lg" onclick="showAuthScreen()"><i class="fa-solid fa-right-to-bracket"></i> Sign In to Console</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="lp-footer">
+      <div class="lp-container lp-footer-inner">
+        <div class="lp-brand">
+          <span class="brand-mark" style="width:28px; height:28px; font-size:12px;"><i class="fa-solid fa-calendar-check"></i></span>
+          <span class="lp-brand-name" style="font-size:14px;">TimeOptima</span>
+          <span class="lp-footer-sep">&middot;</span>
+          <span class="lp-footer-note">College Automatic Timetable Management System</span>
+        </div>
+        <div class="lp-footer-links">
+          <a href="#features">Features</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#" onclick="showAuthScreen(); return false;">Admin Sign In</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- LOGIN SCREEN -->
+  <div id="authScreen" class="auth-screen hidden">
+    <div class="auth-card">
+      <button type="button" class="btn btn-ghost btn-sm auth-back-btn" onclick="showLandingScreen()">
+        <i class="fa-solid fa-arrow-left"></i> Back to Home
+      </button>
+      <div class="auth-brand">
+        <div class="brand-mark"><i class="fa-solid fa-calendar-check"></i></div>
+        <div>
+          <h1>TimeOptima</h1>
+          <p>College Automatic Timetable Management</p>
+        </div>
+      </div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="loginUsername">Administrator Email</label>
+          <input id="loginUsername" type="text" placeholder="admin@college.edu" autocomplete="username" required />
+        </div>
+        <div class="form-group" style="margin-bottom: 18px;">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" type="password" placeholder="Enter your password" autocomplete="current-password" required />
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-primary" style="width: 100%; padding: 10px 16px;">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In
+        </button>
+        <div id="loginError" class="auth-error hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="appShell" class="app-shell hidden">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar()"></div>
+
+    <!-- 15-ITEM COLLAPSIBLE SIDEBAR -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <div class="brand-mark"><i class="fa-solid fa-calendar-check"></i></div>
+          <div class="sidebar-brand-text">
+            <strong>TimeOptima</strong>
+            <span>Timetable Suite</span>
+          </div>
+        </div>
+        <button class="sidebar-collapse-btn" onclick="toggleSidebarCollapse()" title="Toggle sidebar" aria-label="Toggle sidebar">
+          <i class="fa-solid fa-angles-left"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <div class="nav-group">
+          <div class="nav-group-title">Overview</div>
+          <button class="nav-item active" data-view="dashboard" onclick="navigate('dashboard')" title="Dashboard">
+            <i class="fa-solid fa-gauge-high"></i><span class="nav-label">Dashboard</span>
+          </button>
+          <button class="nav-item" data-view="timetable" onclick="navigate('timetable')" title="Timetable">
+            <i class="fa-solid fa-table-cells"></i><span class="nav-label">Timetable</span>
+          </button>
+          <button class="nav-item" data-view="wizard" onclick="navigate('wizard')" title="Generate Timetable">
+            <i class="fa-solid fa-wand-magic-sparkles"></i><span class="nav-label">Generate Timetable</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Faculty &amp; Courses</div>
+          <button class="nav-item" data-view="teachers" onclick="navigate('teachers')" title="Teachers">
+            <i class="fa-solid fa-chalkboard-user"></i><span class="nav-label">Teachers</span>
+          </button>
+          <button class="nav-item" data-view="subjects" onclick="navigate('subjects')" title="Subjects">
+            <i class="fa-solid fa-book-open"></i><span class="nav-label">Subjects</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Academic Structure</div>
+          <button class="nav-item" data-view="departments" onclick="navigate('departments')" title="Departments">
+            <i class="fa-solid fa-building-columns"></i><span class="nav-label">Departments</span>
+          </button>
+          <button class="nav-item" data-view="programs" onclick="navigate('programs')" title="Programs">
+            <i class="fa-solid fa-graduation-cap"></i><span class="nav-label">Programs</span>
+          </button>
+          <button class="nav-item" data-view="semesters" onclick="navigate('semesters')" title="Semesters">
+            <i class="fa-solid fa-layer-group"></i><span class="nav-label">Semesters</span>
+          </button>
+          <button class="nav-item" data-view="sections" onclick="navigate('sections')" title="Sections">
+            <i class="fa-solid fa-users-rectangle"></i><span class="nav-label">Sections</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">Resources &amp; Schedule</div>
+          <button class="nav-item" data-view="rooms" onclick="navigate('rooms')" title="Classrooms & Labs">
+            <i class="fa-solid fa-door-open"></i><span class="nav-label">Classrooms &amp; Labs</span>
+          </button>
+          <button class="nav-item" data-view="timeslots" onclick="navigate('timeslots')" title="Time Slots">
+            <i class="fa-solid fa-clock"></i><span class="nav-label">Time Slots</span>
+          </button>
+          <button class="nav-item" data-view="availability" onclick="navigate('availability')" title="Availability">
+            <i class="fa-solid fa-calendar-xmark"></i><span class="nav-label">Availability</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-title">System</div>
+          <button class="nav-item" data-view="configuration" onclick="navigate('configuration')" title="Configuration">
+            <i class="fa-solid fa-sliders"></i><span class="nav-label">Configuration</span>
+          </button>
+          <button class="nav-item" data-view="reports" onclick="navigate('reports')" title="Reports">
+            <i class="fa-solid fa-chart-column"></i><span class="nav-label">Reports</span>
+          </button>
+          <button class="nav-item" data-view="settings" onclick="navigate('settings')" title="Settings">
+            <i class="fa-solid fa-gear"></i><span class="nav-label">Settings</span>
+          </button>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-area">
+      <!-- TOP NAVIGATION BAR -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" onclick="toggleMobileSidebar()" title="Menu" aria-label="Open menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <div class="inst-wrap">
+            <i class="fa-solid fa-building-columns inst-icon"></i>
+            <span id="topInstitutionName" class="inst-name-pill">TimeOptima College of Engineering</span>
+          </div>
+          <span class="topbar-divider"></span>
+          <select id="topAcademicYear" class="ay-select" aria-label="Academic Year">
+            <option value="2026-2027">2026-2027</option>
+          </select>
+        </div>
+
+        <div class="topbar-right">
+          <div class="global-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input id="globalSearchInput" type="search" placeholder="Search teachers, subjects..." oninput="handleGlobalSearch(this.value)" />
+          </div>
+          <button class="icon-btn" onclick="toggleNotifications()" title="Scheduling Alerts" aria-label="Scheduling Alerts">
+            <i class="fa-regular fa-bell"></i>
+            <span id="notifBadge" class="notif-dot hidden">0</span>
+          </button>
+          <button class="icon-btn" onclick="navigate('settings')" title="Settings" aria-label="Settings">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+          <div class="user-pill" title="Signed-in administrator">
+            <span id="userAvatar" class="user-avatar">A</span>
+            <span id="headerUsername" class="user-email">admin@college.edu</span>
+          </div>
+          <button class="icon-btn" onclick="handleLogout()" title="Sign out" aria-label="Sign out">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- NOTIFICATIONS POPOVER -->
+      <div id="notifPopover" class="notif-popover hidden">
+        <div class="notif-popover-head">
+          <strong>Scheduling Alerts</strong>
+          <button class="btn btn-ghost btn-sm" onclick="toggleNotifications()">Close</button>
+        </div>
+        <div id="notifList"></div>
+      </div>
+
+      <!-- DYNAMIC VIEW CONTAINER -->
+      <main id="mainContent" class="content-wrap"></main>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">Modal</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeModal()" aria-label="Close modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="script.js?v=2.2.0"></script>
+</body>
+</html>
