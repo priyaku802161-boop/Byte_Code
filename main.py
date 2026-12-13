@@ -3,6 +3,7 @@ import re
 import json
 import math
 import time
+import shutil
 import secrets
 import hashlib
 import hmac
@@ -37,7 +38,7 @@ app.add_middleware(
         "http://127.0.0.1:8080",
         "http://localhost:8080",
     ],
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$|^https://[a-zA-Z0-9-]+\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -50,6 +51,11 @@ def resolve_db_path() -> Path:
         if p.exists() or p.parent.exists():
             return p
     script_db = Path(__file__).resolve().parent / "timetable.db"
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        tmp_db = Path("/tmp/timetable.db")
+        if not tmp_db.exists() and script_db.exists():
+            shutil.copy2(script_db, tmp_db)
+        return tmp_db
     if script_db.exists():
         return script_db
     cwd_db = Path.cwd() / "timetable.db"
@@ -401,6 +407,8 @@ def init_db():
 
     conn.commit()
     conn.close()
+    from schema import run_migrations
+    run_migrations(get_db)
 
 # Initialize SQLite database immediately upon startup
 init_db()
@@ -503,21 +511,21 @@ class Result(BaseModel):
 def serve_index():
     index_file = BASE_DIR / "index.html"
     if index_file.exists():
-        return FileResponse(str(index_file), media_type="text/html")
+        return FileResponse(str(index_file), media_type="text/html", headers={"Cache-Control": "no-cache"})
     return {"message": "Smart Timetable API is running", "status": "online"}
 
 @app.get("/style.css")
 def serve_css():
     css_file = BASE_DIR / "style.css"
     if css_file.exists():
-        return FileResponse(str(css_file), media_type="text/css")
+        return FileResponse(str(css_file), media_type="text/css", headers={"Cache-Control": "no-cache"})
     raise HTTPException(status_code=404, detail="style.css not found")
 
 @app.get("/script.js")
 def serve_js():
     js_file = BASE_DIR / "script.js"
     if js_file.exists():
-        return FileResponse(str(js_file), media_type="application/javascript")
+        return FileResponse(str(js_file), media_type="application/javascript", headers={"Cache-Control": "no-cache"})
     raise HTTPException(status_code=404, detail="script.js not found")
 
 @app.get("/api")
@@ -2364,6 +2372,11 @@ def generate_timetable(weights: Weights, current_user: Dict[str, Any] = Depends(
         print("Warning: failed to persist timetable state:", e)
 
     return res
+
+
+# Mount TimeOptima v2 Modular Router
+from api_v2 import create_v2_router
+app.include_router(create_v2_router(get_db, get_current_user, hash_password, verify_password))
 
 if __name__ == "__main__":
     import uvicorn

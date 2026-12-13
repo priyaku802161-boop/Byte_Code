@@ -13,7 +13,14 @@ import main  # noqa: E402
 
 class TestTimeOptimaFixes(unittest.TestCase):
     @classmethod
+    def setUpClass(cls):
+        cls._prev_db = main.DB_PATH
+        main.DB_PATH = _TEST_DB
+        main.init_db()
+
+    @classmethod
     def tearDownClass(cls):
+        main.DB_PATH = cls._prev_db
         _TMP_DIR.cleanup()
 
     def test_login_info_hides_default_credentials(self):
