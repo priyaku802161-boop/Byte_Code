@@ -3,6 +3,7 @@ import re
 import json
 import math
 import time
+import base64
 import shutil
 import secrets
 import hashlib
@@ -90,15 +91,54 @@ def verify_password(password: str, salt: str, password_hash: str) -> bool:
     return hmac.compare_digest(key.hex(), password_hash)
 
 SESSION_DURATION_SECONDS = 24 * 3600
+_REVOKED_TOKENS: Set[str] = set()
+
+def _get_session_secret() -> bytes:
+    env_secret = os.environ.get("SESSION_SECRET")
+    if env_secret:
+        return env_secret.encode("utf-8")
+    # Derive a deterministic key shared across serverless instances using the DB's seeded admin salt
+    salt_seed = "timeoptima-default-session-key"
+    try:
+        conn = get_db()
+        row = conn.execute("SELECT salt FROM users ORDER BY username ASC LIMIT 1").fetchone()
+        conn.close()
+        if row and row["salt"]:
+            salt_seed = f"timeoptima-v2:{row['salt']}"
+    except Exception:
+        pass
+    return hashlib.sha256(salt_seed.encode("utf-8")).digest()
+
+def _sign_session_token(username: str, role: str, expires_at: float) -> str:
+    payload = json.dumps({"u": username, "r": role, "exp": expires_at, "jti": secrets.token_hex(8)}, separators=(",", ":")).encode("utf-8")
+    payload_b64 = base64.urlsafe_b64encode(payload).decode("ascii").rstrip("=")
+    sig = hmac.new(_get_session_secret(), payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{payload_b64}.{sig}"
+
+def _verify_signed_token(token: str) -> Optional[Dict[str, Any]]:
+    if "." not in token:
+        return None
+    payload_b64, sig = token.rsplit(".", 1)
+    expected = hmac.new(_get_session_secret(), payload_b64.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    try:
+        pad = "=" * (-len(payload_b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(payload_b64 + pad).decode("utf-8"))
+        if time.time() > float(data.get("exp", 0)):
+            return None
+        return {"username": data["u"], "role": data.get("r", "admin"), "expires_at": float(data["exp"])}
+    except Exception:
+        return None
 
 def create_session(username: str, role: str = "admin") -> str:
-    token = secrets.token_urlsafe(32)
     expires_at = time.time() + SESSION_DURATION_SECONDS
+    token = _sign_session_token(username, role, expires_at)
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
     cursor.execute(
-        "INSERT INTO sessions (token, username, role, expires_at) VALUES (?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO sessions (token, username, role, expires_at) VALUES (?, ?, ?, ?)",
         (token, username, role, expires_at)
     )
     conn.commit()
@@ -115,28 +155,38 @@ def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depen
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = credentials.credentials.strip()
+    if token in _REVOKED_TOKENS:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been logged out. Please log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("SELECT username, role, expires_at FROM sessions WHERE token = ?", (token,))
     row = cursor.fetchone()
-    if not row:
+    if row:
+        if time.time() > row["expires_at"]:
+            cursor.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.commit()
+            conn.close()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session expired. Please log in again.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired session token. Please log in.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    if time.time() > row["expires_at"]:
-        cursor.execute("DELETE FROM sessions WHERE token = ?", (token,))
-        conn.commit()
-        conn.close()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired. Please log in again.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        return {"username": row["username"], "role": row["role"], "expires_at": row["expires_at"]}
     conn.close()
-    return {"username": row["username"], "role": row["role"], "expires_at": row["expires_at"]}
+    # Fallback for stateless verification across Vercel serverless instances
+    verified = _verify_signed_token(token)
+    if verified:
+        return verified
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired session token. Please log in.",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 # ==============================================================================
 # Availability & Equipment Validation Helpers
@@ -606,9 +656,11 @@ def verify_session(current_user: Dict[str, Any] = Depends(get_current_user)):
 @app.post("/logout")
 def logout(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)):
     if credentials and credentials.credentials:
+        tok = credentials.credentials.strip()
+        _REVOKED_TOKENS.add(tok)
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM sessions WHERE token = ?", (credentials.credentials.strip(),))
+        cursor.execute("DELETE FROM sessions WHERE token = ?", (tok,))
         conn.commit()
         conn.close()
     return {"status": "success", "message": "Logged out successfully"}
